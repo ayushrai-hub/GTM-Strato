@@ -138,12 +138,25 @@ def _form(url_value: str = "", *, disabled: bool = False) -> str:
     """
 
 
+def _source_links(urls: list[str] | None) -> str:
+    if not urls:
+        return ""
+    links = " · ".join(f'<a href="{_esc(u)}">{_esc(u)}</a>' for u in urls[:3] if u)
+    return f" · {links}" if links else ""
+
+
+def _bullets_html(items: list[str]) -> str:
+    if not items:
+        return "<p class='meta'>None listed.</p>"
+    return "<ul>" + "".join(f"<li>{_esc(item)}</li>" for item in items) + "</ul>"
+
+
 def _render_report_html(report) -> str:
     analysis = report.analysis
     parts: list[str] = [
         _form(report.input_url),
         f'<div class="card"><h2>{_esc(analysis.company_name.text)}</h2>',
-        f'<p>{_esc(analysis.one_sentence_summary.text)}</p>',
+        f'<p>{_esc(analysis.company_description.text)}</p>',
         f'<p class="meta">Analyzed {_esc(report.created_at)} · {_esc(report.input_url)}</p></div>',
     ]
     if report.warnings:
@@ -153,7 +166,7 @@ def _render_report_html(report) -> str:
     parts.append('<div class="card"><h2>Company profile</h2>')
     for label, field in profile_fields(analysis):
         et = EVIDENCE_LABELS.get(field.evidence_type, str(field.evidence_type))
-        source = f' · <a href="{_esc(field.source_url)}">{_esc(field.source_url)}</a>' if field.source_url else ""
+        source = _source_links(getattr(field, "source_urls", None))
         value = ", ".join(field.items) if hasattr(field, "items") else field.text
         parts.append(
             f'<p><strong>{_esc(label)}</strong> '
@@ -164,22 +177,30 @@ def _render_report_html(report) -> str:
     score_by_name = {s.icp_name: s for s in report.scores}
     for icp in report.icps:
         score = score_by_name.get(icp.name)
-        overall = f"{score.overall:.0f}" if score else "—"
+        overall = f"{score.overall}" if score else "—"
+        who = (
+            f"{icp.industry} · {icp.company_size} · {icp.employee_range}"
+            + (f" · {icp.estimated_revenue_range}" if icp.estimated_revenue_range else "")
+        )
         parts.append(
             f'<div class="card"><h2>{_esc(icp.name)}</h2>'
             f'<p class="score">Fit {overall}/100</p>'
-            f'<p>{_esc(icp.description)}</p>'
-            f'<p><strong>Who</strong><br>{_esc(icp.target_description)}</p>'
-            f'<p><strong>Why buy</strong><br>{_esc(icp.why_they_buy)}</p>'
+            f'<p>{_esc(icp.why_relevant)}</p>'
+            f'<p><strong>Who</strong><br>{_esc(who)}</p>'
+            f'<p><strong>Business model</strong><br>{_esc(icp.business_model)}</p>'
         )
+        if icp.reasons_to_buy:
+            parts.append("<p><strong>Why buy</strong></p>")
+            parts.append(_bullets_html(icp.reasons_to_buy))
+        if icp.core_business_problems:
+            parts.append("<p><strong>Problems</strong></p>")
+            parts.append(_bullets_html(icp.core_business_problems))
         if icp.evidence:
-            parts.append("<p><strong>Evidence</strong></p><ul>")
-            parts.extend(f"<li>{_esc(item)}</li>" for item in icp.evidence)
-            parts.append("</ul>")
+            parts.append("<p><strong>Evidence</strong></p>")
+            parts.append(_bullets_html(icp.evidence))
         if icp.assumptions:
-            parts.append("<p><strong>Assumptions</strong></p><ul>")
-            parts.extend(f"<li>{_esc(item)}</li>" for item in icp.assumptions)
-            parts.append("</ul>")
+            parts.append("<p><strong>Assumptions</strong></p>")
+            parts.append(_bullets_html(icp.assumptions))
         if icp.platform_filters:
             pf = icp.platform_filters
             parts.append("<p><strong>Prospecting filters</strong></p>")
@@ -189,9 +210,8 @@ def _render_report_html(report) -> str:
                 ("Clay", pf.clay_filters),
             ):
                 if items:
-                    parts.append(f"<p>{_esc(title)}</p><ul>")
-                    parts.extend(f"<li>{_esc(item)}</li>" for item in items)
-                    parts.append("</ul>")
+                    parts.append(f"<p>{_esc(title)}</p>")
+                    parts.append(_bullets_html(items))
         personas = [p for p in report.personas if p.icp_name == icp.name]
         if personas:
             parts.append("<p><strong>Personas</strong></p>")
@@ -199,8 +219,12 @@ def _render_report_html(report) -> str:
                 role = ROLE_LABELS.get(persona.role_type, str(persona.role_type))
                 parts.append(
                     f"<p><span class='pill'>{_esc(role)}</span> "
-                    f"<strong>{_esc(persona.job_title)}</strong><br>{_esc(persona.summary)}</p>"
+                    f"<strong>{_esc(persona.job_title)}</strong> "
+                    f"({_esc(persona.department)} / {_esc(persona.seniority)})<br>"
+                    f"{_esc(persona.evidence_basis)}</p>"
                 )
+        if score and score.summary:
+            parts.append(f"<p class='meta'>{_esc(score.summary)}</p>")
         parts.append("</div>")
 
     parts.append(
@@ -251,10 +275,11 @@ async def analyze(url: str = Form(...)) -> HTMLResponse:
     except (ValidationError, ExtractionError, AIAnalysisError) as exc:
         body = f'<div class="card error"><p>{_esc(exc)}</p></div>' + _form(url)
         return HTMLResponse(_page(body), status_code=400)
-    except Exception:
+    except Exception as exc:
         logger.exception("Unexpected analysis failure")
         body = (
-            '<div class="card error"><p>Analysis failed before it finished. Check function logs.</p></div>'
+            '<div class="card error"><p>Analysis failed before it finished.</p>'
+            f'<p class="meta">{_esc(type(exc).__name__)}: {_esc(exc)}</p></div>'
             + _form(url)
         )
         return HTMLResponse(_page(body), status_code=500)
