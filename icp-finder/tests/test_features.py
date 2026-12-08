@@ -170,13 +170,14 @@ def test_streamlit_ui_initial_state():
     assert "Company website" in at.text_input[0].label
 
 
-def test_env_example_has_no_real_api_key():
-    """Guard against committing a live NVIDIA key in .env.example again."""
-    example = Path(__file__).resolve().parents[1] / ".env.example"
-    text = example.read_text(encoding="utf-8")
-    assert "NVIDIA_API_KEY=" in text
-    for line in text.splitlines():
-        if line.startswith("NVIDIA_API_KEY="):
-            value = line.split("=", 1)[1].strip()
-            assert value in {"", "nvapi-your-key-here"}
-            assert len(value) < 40
+def test_env_example_is_gitignored():
+    """`.env.example` is local-only — do not track it (keys keep landing there)."""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", ".env.example"],
+        cwd=root,
+        check=False,
+    )
+    assert result.returncode == 0

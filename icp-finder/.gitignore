@@ -1,5 +1,6 @@
 # Secrets — never commit real credentials
 .env
+.env.example
 .env.local
 .env.*.local
 *.pem
@@ -51,6 +52,5 @@ temp/
 *.tmp
 *.bak
 
-# Vercel local link / pulled env (keep .env.example tracked)
+# Vercel local link / pulled env
 .vercel/
-.env.local
