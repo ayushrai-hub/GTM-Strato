@@ -1,13 +1,52 @@
+# Secrets — never commit real credentials
 .env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Python virtualenvs and bytecode
 .venv/
 venv/
+env/
+ENV/
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+
+# Test / type / lint caches
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local SQLite and analysis data
 data/
-.streamlit/secrets.toml
-.DS_Store
 *.sqlite
 *.sqlite3
+*.db
+
+# Streamlit local secrets (keep config.toml tracked)
+.streamlit/secrets.toml
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Logs and temp
+*.log
+tmp/
+temp/
+*.tmp
+*.bak

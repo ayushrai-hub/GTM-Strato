@@ -71,8 +71,11 @@ def build_report(url: str, progress=None) -> AnalysisReport:
     settings = get_settings()
     step("Checking the URL.")
     normalize_public_url(url)
-    if not settings.nvidia_api_key:
-        raise AIAnalysisError("Set NVIDIA_API_KEY in .env before running an analysis.")
+    if not settings.has_api_key:
+        raise AIAnalysisError(
+            "Set NVIDIA_API_KEY in icp-finder/.env before running an analysis. "
+            "Copy .env.example to .env and paste a key from https://build.nvidia.com/"
+        )
 
     step("Reading public pages.")
     extraction = extract_website(url)
@@ -506,19 +509,25 @@ def _render_report(report: AnalysisReport) -> None:
 def _sidebar() -> None:
     settings = get_settings()
     st.sidebar.header("ICP Finder")
-    if settings.nvidia_api_key:
+    if settings.has_api_key:
         st.sidebar.success("NVIDIA Build key loaded")
+    elif not settings.env_file_exists:
+        st.sidebar.error("Missing .env — copy .env.example to .env")
     else:
-        st.sidebar.warning("Add NVIDIA_API_KEY to .env")
+        st.sidebar.warning("Add a real NVIDIA_API_KEY to .env")
     st.sidebar.caption(f"Model: {settings.nvidia_model}")
 
     if st.sidebar.button("Test NVIDIA Connection", use_container_width=True):
-        try:
-            from services.nvidia_client import generate_response
-            generate_response([{"role": "user", "content": "Respond with OK."}], max_tokens=10)
-            st.sidebar.success("NVIDIA API connected successfully!")
-        except Exception as exc:
-            st.sidebar.error(f"Connection test failed: {exc}")
+        if not settings.has_api_key:
+            st.sidebar.error("Add NVIDIA_API_KEY to .env first.")
+        else:
+            try:
+                from services.nvidia_client import generate_response
+
+                generate_response([{"role": "user", "content": "Respond with OK."}], max_tokens=10)
+                st.sidebar.success("NVIDIA API connected successfully!")
+            except Exception as exc:
+                st.sidebar.error(f"Connection test failed: {exc}")
 
     st.sidebar.caption("Saved analyses stay in the local SQLite database.")
     records = list_analyses()
@@ -529,20 +538,25 @@ def _sidebar() -> None:
         f"{str(record['created_at'])[:16]} · {record['company_name'] or 'Unknown'}"
         for record in records
     ]
-    choice = st.sidebar.selectbox("History", options=range(len(records)), format_func=lambda index: labels[index])
+    choice = st.sidebar.selectbox(
+        "History", options=range(len(records)), format_func=lambda index: labels[index]
+    )
     col_open, col_del = st.sidebar.columns(2)
     if col_open.button("Open", use_container_width=True):
-        loaded = get_report(int(records[choice]["id"]))
+        analysis_id = int(records[choice]["id"])
+        loaded = get_report(analysis_id)
         if loaded is None:
             st.sidebar.error("That analysis could not be opened.")
         else:
             st.session_state["report"] = loaded
+            st.session_state["report_id"] = analysis_id
 
     if col_del.button("Delete", use_container_width=True):
         deleted_id = int(records[choice]["id"])
         delete_analysis(deleted_id)
-        if st.session_state.get("report") and getattr(st.session_state["report"], "id", None) == deleted_id:
+        if st.session_state.get("report_id") == deleted_id:
             st.session_state.pop("report", None)
+            st.session_state.pop("report_id", None)
         st.sidebar.success("Analysis deleted.")
         st.rerun()
 
@@ -555,9 +569,21 @@ def main() -> None:
     )
     _sidebar()
 
+    settings = get_settings()
+    if not settings.has_api_key:
+        st.warning(
+            "**Setup required:** create `icp-finder/.env` from `.env.example` and paste your NVIDIA Build API key. "
+            "Get a key at [build.nvidia.com](https://build.nvidia.com/). "
+            "Revoke any key that was ever committed to git."
+        )
+
     with st.form("analyze"):
         url = st.text_input("Company website", placeholder="https://example.com")
-        submitted = st.form_submit_button("Analyze website", type="primary")
+        submitted = st.form_submit_button(
+            "Analyze website",
+            type="primary",
+            disabled=not settings.has_api_key,
+        )
 
     if submitted:
         with st.status("Analyzing the website...", expanded=True) as status:
@@ -567,9 +593,10 @@ def main() -> None:
 
                 report = build_report(url, progress)
                 try:
-                    save_report(report)
+                    st.session_state["report_id"] = save_report(report)
                 except Exception:
                     logger.exception("Could not save the analysis")
+                    st.session_state.pop("report_id", None)
                     st.warning("The analysis is shown below, but it could not be saved locally.")
                 st.session_state["report"] = report
                 status.update(label="Analysis complete", state="complete")

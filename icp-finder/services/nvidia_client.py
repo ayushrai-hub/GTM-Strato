@@ -91,11 +91,16 @@ def list_available_models(api_key: str | None = None, base_url: str | None = Non
         raise NVIDIAClientError(f"Network error querying models endpoint: {sanitize_message(str(exc), key)}") from exc
 
     if response.status_code in (401, 403):
-        raise NVIDIAAuthError(f"Authentication failed ({response.status_code}) while listing models: {response.text}")
+        raise NVIDIAAuthError(
+            f"Authentication failed ({response.status_code}) while listing models: "
+            f"{sanitize_message(response.text, key)[:200]}"
+        )
     if response.status_code >= 500:
         raise NVIDIAServerError(f"NVIDIA server error ({response.status_code}) while listing models.")
     if response.status_code != 200:
-        raise NVIDIAClientError(f"Failed to list models ({response.status_code}): {response.text}")
+        raise NVIDIAClientError(
+            f"Failed to list models ({response.status_code}): {sanitize_message(response.text, key)[:200]}"
+        )
 
     try:
         data = response.json()

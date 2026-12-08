@@ -62,8 +62,11 @@ def complete_structured(
 ) -> Any:
     """Call NVIDIA Build API and parse the result into a validated Pydantic model."""
     settings = get_settings()
-    if not settings.nvidia_api_key:
-        raise AIAnalysisError("Set NVIDIA_API_KEY in .env before running an analysis.")
+    if not settings.has_api_key:
+        raise AIAnalysisError(
+            "Set NVIDIA_API_KEY in icp-finder/.env before running an analysis. "
+            "Copy .env.example to .env and paste a key from https://build.nvidia.com/"
+        )
 
     try:
         return generate_structured(

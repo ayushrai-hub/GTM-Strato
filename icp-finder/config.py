@@ -9,7 +9,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent
-load_dotenv(ROOT / ".env")
+ENV_PATH = ROOT / ".env"
+load_dotenv(ENV_PATH)
 
 MAX_PAGES_CAP = 5
 DEFAULT_MODEL = "nvidia/nemotron-3.5-bolt-e4b"
@@ -29,10 +30,26 @@ class Settings:
     max_pages: int
     max_redirects: int
     user_agent: str
+    env_file_exists: bool
 
     @property
     def timeout(self) -> tuple[float, float]:
         return (self.connect_timeout, self.read_timeout)
+
+    @property
+    def has_api_key(self) -> bool:
+        key = self.nvidia_api_key
+        if not key:
+            return False
+        lowered = key.lower()
+        placeholders = (
+            "nvapi-your-key",
+            "your-key-here",
+            "changeme",
+            "replace-me",
+            "placeholder",
+        )
+        return not any(token in lowered for token in placeholders)
 
 
 def _int(name: str, default: int, *, low: int, high: int) -> int:
@@ -58,6 +75,7 @@ def _float(name: str, default: float, *, low: float, high: float) -> float:
 
 
 def get_settings() -> Settings:
+    """Load settings from process env and icp-finder/.env."""
     database = os.getenv("DATABASE_PATH", "data/icp_finder.sqlite").strip()
     path = Path(database)
     if not path.is_absolute():
@@ -73,4 +91,5 @@ def get_settings() -> Settings:
         max_pages=_int("MAX_PAGES", MAX_PAGES_CAP, low=1, high=MAX_PAGES_CAP),
         max_redirects=_int("MAX_REDIRECTS", 5, low=0, high=5),
         user_agent=USER_AGENT,
+        env_file_exists=ENV_PATH.is_file(),
     )

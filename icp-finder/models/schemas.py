@@ -123,7 +123,8 @@ class ICPSegment(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     confidence_score: int
-    platform_filters: PlatformProspectingFilters | None = Field(default=None, exclude=True)
+    # Persist with the report so history / JSON / CSV reloads keep Apollo / LinkedIn / Clay filters.
+    platform_filters: PlatformProspectingFilters | None = None
 
     @field_validator("platform_filters", mode="before")
     @classmethod

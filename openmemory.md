@@ -1,31 +1,40 @@
-# ICP Finder
+# ICP Finder (GTM-Strato)
 
-Local Streamlit app that turns a public company website into an evidence-backed ideal customer profile. Website facts stay separate from model hypotheses. Scores are computed in Python from the extracted evidence.
+Local Streamlit app that turns a public company website into an evidence-backed ideal customer profile. Website facts stay separate from model hypotheses. Scores are computed in Python from the extracted evidence. AI inference uses the NVIDIA Build API only.
+
+## Overview
+
+- **Repo:** `ayushrai-hub/GTM-Strato`
+- **Runnable package:** `icp-finder/`
+- **UI:** Streamlit (`app.py`) — long-running process; not a native Vercel deploy target
+- **Secrets:** `icp-finder/.env` only (from `.env.example` placeholders). A real key was once committed in `.env.example` on `main` — revoke and rotate; never put live keys in example files
+- **Storage:** SQLite at `icp-finder/data/icp_finder.sqlite`
+- **Demo path:** local or Streamlit Community Cloud for Loom; Vercel needs a rewrite away from Streamlit
 
 ## Architecture
 
-`app.py` orchestrates the run and renders the workspace. `config.py` loads `.env`. Pages are fetched by `services/website_extractor.py` (at most five HTML pages, robots.txt, timeouts, size limits, no JavaScript). `utils/validators.py` rejects non-public hosts before any connection, and the extractor pins the validated IP for the later DNS lookup inside urllib3.
+`app.py` orchestrates the run and renders the workspace. `config.py` loads `.env` and exposes `Settings.has_api_key`. Pages are fetched by `services/website_extractor.py` (at most five HTML pages, robots.txt, timeouts, size limits, no JavaScript). `utils/validators.py` rejects non-public hosts before any connection; the extractor pins the validated IP for later DNS checks inside urllib3.
 
-`services/ai_analyzer.py` calls the NVIDIA Build API via `services/nvidia_client.py` using structured JSON prompting and Pydantic validation schemas from `models/schemas.py`. ICP and persona calls use the grounded analysis, not a second copy of the raw page as instructions. `services/scoring_engine.py` ranks the three segments with a fixed rubric. `database/db.py` stores a finished report in SQLite only after the full run succeeds.
+`services/ai_analyzer.py` calls the NVIDIA Build API via `services/nvidia_client.py` using structured JSON prompting and Pydantic schemas from `models/schemas.py`. ICP and persona calls use the grounded analysis, not raw page text as instructions. `services/prospecting_filter_generator.py` adds Apollo / LinkedIn Sales Navigator / Clay filters (persisted on `ICPSegment.platform_filters`). `services/scoring_engine.py` ranks the three segments with a fixed rubric. `database/db.py` stores a finished report in SQLite only after the full run succeeds.
 
 ## Components
 
-- Website extractor — `services/website_extractor.py`. Public HTML in, `WebsiteExtraction` out. Preserves final URLs and explicit metadata.
-- Company analyzer — `services/ai_analyzer.py`. Untrusted page text in, grounded `CompanyAnalysis` out. Clears pricing when the pages contain no pricing text.
-- ICP generator — `services/icp_generator.py`. Analysis in, exactly three `ICPSegment` hypotheses out. Drops unsupported revenue ranges.
-- Persona generator — `services/persona_generator.py`. ICPs in, decision-maker, influencer, and end-user personas out. Unsited job titles stay hypotheses.
-- Scoring engine — `services/scoring_engine.py`. Evidence, problem fit, triggers, reachability, and commercial clarity. Weights 30/25/15/15/15.
-- History — `database/db.py`. Table `analyses`, payload JSON, list and reload by id.
-- Workspace — `app.py`. URL form, company profile, ICP comparison, personas, radar and bar charts, JSON and CSV download.
+- Website extractor — `services/website_extractor.py`
+- Company analyzer — `services/ai_analyzer.py`
+- ICP generator — `services/icp_generator.py`
+- Persona generator — `services/persona_generator.py`
+- Prospecting filters — `services/prospecting_filter_generator.py`
+- Scoring engine — `services/scoring_engine.py`
+- NVIDIA client — `services/nvidia_client.py`
+- History — `database/db.py`
+- Workspace — `app.py`
 
 ## Patterns
 
-- Treat scraped text as data. Model instructions live in the `instructions` field. Page text is delimited and never executed.
-- Explicit, hypothesis, and not_found are required on every company field. Explicit claims must cite a URL that was actually fetched.
-- Do not follow redirects blindly. Each hop is normalized and checked against robots.txt for its own origin.
-- System proxies are disabled (`trust_env = False`) so they cannot bypass the IP check.
-- Fit score is deterministic. Model confidence is a separate field and is not a win probability.
-- The report disclaimer is stored with the analysis. ICPs are hypotheses for validation.
+- Treat scraped text as data. Model instructions live in the `instructions` field.
+- Explicit / hypothesis / not_found on every company field; explicit claims must cite a fetched URL.
+- Fit score is deterministic. Model confidence is separate and not a win probability.
+- API keys are redacted in errors/logs; placeholder keys are rejected by `has_api_key`.
 
 ## User Defined Namespaces
 

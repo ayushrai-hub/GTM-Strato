@@ -161,9 +161,22 @@ def test_database_and_exports_roundtrip():
 
 def test_streamlit_ui_initial_state():
     from streamlit.testing.v1 import AppTest
+
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    at = AppTest.from_file(str(app_path)).run()
+    at = AppTest.from_file(str(app_path)).run(timeout=10)
     assert not at.exception
     assert at.title[0].value == "ICP Finder"
     assert len(at.form) == 1
     assert "Company website" in at.text_input[0].label
+
+
+def test_env_example_has_no_real_api_key():
+    """Guard against committing a live NVIDIA key in .env.example again."""
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    text = example.read_text(encoding="utf-8")
+    assert "NVIDIA_API_KEY=" in text
+    for line in text.splitlines():
+        if line.startswith("NVIDIA_API_KEY="):
+            value = line.split("=", 1)[1].strip()
+            assert value in {"", "nvapi-your-key-here"}
+            assert len(value) < 40

@@ -1,76 +1,155 @@
 # GTM-Strato — ICP Finder
 
-ICP Finder reads a public company website and drafts an ideal customer profile a go-to-market team can test. It keeps text found on the site separate from model hypotheses, then scores candidate segments with a local rubric.
+Paste a company website. Get a draft Ideal Customer Profile you can actually check.
 
-The output is a starting point for discovery. It is not verified market research.
+This is a research starting point for sales/marketing. It is not finished market research, not customer interviews, and not a win-rate tool.
 
-## AI Infrastructure: NVIDIA Build API
+---
 
-All AI inference operations in this product are powered exclusively by the **NVIDIA Build API** (`https://integrate.api.nvidia.com/v1`).
+## What exists
 
-### How to Obtain and Configure an NVIDIA Build API Key
+A local Streamlit app in `icp-finder/` that:
 
-1. Visit [NVIDIA NIM / Build](https://build.nvidia.com/) and sign in with your NVIDIA account.
-2. Select any model (e.g. `nvidia/nemotron-3.5-bolt-e4b`) and click **Get API Key**.
-3. Generate your API key (starting with `nvapi-...`).
-4. Set the key and desired model in your `.env` file or export them in your shell:
+1. Reads up to 5 public pages from a company site
+2. Separates **website facts** from **model guesses**
+3. Drafts **3 ICP segments**, buyer personas, and prospecting filters (Apollo / LinkedIn Sales Navigator / Clay)
+4. Scores those segments with a **local Python rubric** (not another opaque AI score)
+5. Saves finished runs in a local SQLite file so you can reopen them
 
-```bash
-NVIDIA_API_KEY=nvapi-your-key-here
-NVIDIA_MODEL=nvidia/nemotron-3.5-bolt-e4b
+---
+
+## Why it exists
+
+GTM teams need an ICP fast. Doing that by hand from a website is slow, and AI tools often mix “what the site said” with “what the model invented.”
+
+This project exists to make that split visible: facts stay facts, hypotheses stay labeled, scores are explainable.
+
+---
+
+## How a run works
+
+```text
+You paste a public https URL
+        ↓
+URL checks (public only — no localhost, no private IPs)
+        ↓
+Fetch up to 5 HTML pages (robots.txt, timeouts, size limits, no JavaScript)
+        ↓
+NVIDIA Build API drafts:
+  - company profile
+  - 3 ICP segments
+  - personas
+  - prospecting filters
+        ↓
+Local scoring (Evidence 30% · Problem fit 25% · Triggers 15% · Reach 15% · Commercial 15%)
+        ↓
+Save to SQLite and show the report in the UI
 ```
 
-## Setup and Running
+| Piece | File |
+|-------|------|
+| UI + orchestration | `icp-finder/app.py` |
+| Settings / `.env` | `icp-finder/config.py` |
+| URL safety | `icp-finder/utils/validators.py` |
+| Website fetch | `icp-finder/services/website_extractor.py` |
+| NVIDIA calls | `icp-finder/services/nvidia_client.py` |
+| Company / ICP / personas / filters | `icp-finder/services/*.py` |
+| Fit score | `icp-finder/services/scoring_engine.py` |
+| History | `icp-finder/database/db.py` |
 
-Python 3.11 or newer:
+---
+
+## What we are fixing
+
+| Issue | Status |
+|-------|--------|
+| **API key leaked in git** | A real `NVIDIA_API_KEY` was committed in `icp-finder/.env.example` on `main`. That key must be **revoked**. Use a **new** key in local `.env` only. Never put real keys in `.env.example`. |
+| Placeholder / missing key UX | App blocks Analyze until a real key is in `.env`. Sidebar shows clear setup state. |
+| Prospecting filters dropped on reload | Filters now persist with the report (no longer stripped on save). |
+| Flaky UI tests | AppTest timeouts raised; invalid-URL test sets a fake key so the form can submit. |
+| Deploy story | This is a **Streamlit** app (long-running). **Vercel is not a fit** for Streamlit as-is. Use local / Streamlit Community Cloud for demos, or rebuild the UI later if you need Vercel. |
+
+---
+
+## Setup (local)
+
+Need: Python 3.11+, and an NVIDIA Build API key from [build.nvidia.com](https://build.nvidia.com/) (sign in → pick a model → **Get API Key**).
 
 ```bash
 cd icp-finder
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env with your NVIDIA_API_KEY
 ```
 
-Start the Streamlit application:
+Edit `icp-finder/.env`:
+
+```bash
+NVIDIA_API_KEY=nvapi-YOUR-NEW-KEY
+NVIDIA_MODEL=nvidia/nemotron-3.5-bolt-e4b
+```
+
+Start:
 
 ```bash
 streamlit run app.py
+# or: ./run.sh
 ```
 
-Enter a public `http` or `https` URL. The app reads up to five pages, queries NVIDIA Build for a company profile, three distinct ICPs, buyer personas, and platform prospecting filters (Apollo, LinkedIn Sales Navigator, Clay), then saves the run in `data/icp_finder.sqlite`.
+Open http://localhost:8501. Use sidebar **Test NVIDIA Connection** before a full run.
 
-## How to Read a Result
+---
 
-- **Website fact** — the field is supported by a page that was fetched, and the report cites that URL.
-- **Hypothesis** — the model inferred it. It still needs human verification.
-- **Not found** — the pages did not contain it. Pricing is forced to this state when no pricing text was extracted.
-- **Model confidence** — how directly the model thinks the website supports that segment. It is not a win rate.
-- **Fit score** — a deterministic local 0–100 score: Evidence (30%), Problem Fit (25%), Buying Triggers (15%), Reachability (15%), and Commercial Clarity (15%).
-- **Prospecting Filters** — search filters tailored for Apollo.io, LinkedIn Sales Navigator, and Clay.
+## How to read a result
 
-## Automated Testing
+| Label | Meaning |
+|-------|---------|
+| Website fact | Found on a fetched page; URL cited |
+| Hypothesis | Model inference — still needs a human |
+| Not found | Pages did not contain it |
+| Model confidence | How directly the site supports that segment — **not** a win rate |
+| Fit score | Local 0–100 from the rubric above |
+| Prospecting filters | Search criteria for Apollo, LinkedIn Sales Navigator, Clay |
 
-Run all unit and integration tests using pytest:
+---
+
+## Tests
 
 ```bash
-pytest tests/ -v
+cd icp-finder
+source .venv/bin/activate
+pytest tests/ -v --ignore=tests/test_nvidia_integration.py
 ```
 
-To run real NVIDIA Build API integration tests:
+Live NVIDIA tests (needs a real key):
 
 ```bash
 pytest tests/test_nvidia_integration.py -v
 ```
 
-## Limits and Safety
+---
 
-- Only public `http` and `https` URLs on ports 80 and 443 are fetched.
-- DNS answers are checked before each request, including after redirects. Private, loopback, link-local, and reserved addresses are rejected.
-- System HTTP proxies are ignored so a proxy cannot bypass IP verification.
-- `robots.txt` is respected.
-- JavaScript on the page is never executed.
-- Responses are size-limited and time-limited.
-- Website text is delivered as delimited untrusted data to the model.
-- API keys are never logged, displayed in the UI, or committed to source control.
+## Safety limits
+
+- Public `http`/`https` on ports 80/443 only
+- Private / loopback / link-local / reserved IPs rejected (including after redirects)
+- System HTTP proxies ignored so they cannot skip IP checks
+- `robots.txt` respected; no JavaScript execution
+- Response size and time limited
+- API keys redacted in logs/errors; never shown in the UI
+- `.env` is gitignored — do not commit it
+
+---
+
+## Loom / demo notes
+
+For a short walkthrough: what problem → paste a public URL → show facts vs hypotheses → show 3 ICPs + score → show prospecting filters → reopen from history.
+
+Run locally (or Streamlit Community Cloud). Do not expect this Streamlit process to deploy cleanly on Vercel without a rewrite.
+
+---
+
+## Disclaimer
+
+Output is AI draft grounded in public website text. Check assumptions before you change targeting, messaging, or spend.
