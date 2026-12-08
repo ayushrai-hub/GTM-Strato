@@ -6,10 +6,11 @@ Local Streamlit app that turns a public company website into an evidence-backed 
 
 - **Repo:** `ayushrai-hub/GTM-Strato`
 - **Runnable package:** `icp-finder/`
-- **UI:** Streamlit (`app.py`) — long-running process; not a native Vercel deploy target
-- **Secrets:** `icp-finder/.env` only (from `.env.example` placeholders). A real key was once committed in `.env.example` on `main` — revoke and rotate; never put live keys in example files
-- **Storage:** SQLite at `icp-finder/data/icp_finder.sqlite`
-- **Demo path:** local or Streamlit Community Cloud for Loom; Vercel needs a rewrite away from Streamlit
+- **Vercel entry:** FastAPI `icp-finder/app.py` (`app = FastAPI()`), project root directory `icp-finder`, `maxDuration` 300s
+- **Local UI:** Streamlit `icp-finder/streamlit_app.py`
+- **Shared pipeline:** `icp-finder/pipeline.py`
+- **Secrets:** `icp-finder/.env` locally; Vercel env `NVIDIA_API_KEY` / `NVIDIA_MODEL`. Never commit live keys. `.env.example` is placeholders only.
+- **Storage:** SQLite at `icp-finder/data/icp_finder.sqlite` (on Vercel: `/tmp/icp_finder.sqlite`, ephemeral)
 
 ## Architecture
 

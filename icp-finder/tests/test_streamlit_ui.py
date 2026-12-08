@@ -16,7 +16,7 @@ from tests.factories import report as factory_report
 
 @pytest.fixture
 def app_path():
-    return str(Path(__file__).resolve().parents[1] / "app.py")
+    return str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 
 def test_ui_empty_state_and_sidebar(app_path):

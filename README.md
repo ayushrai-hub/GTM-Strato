@@ -67,7 +67,7 @@ Save to SQLite and show the report in the UI
 | Placeholder / missing key UX | App blocks Analyze until a real key is in `.env`. Sidebar shows clear setup state. |
 | Prospecting filters dropped on reload | Filters now persist with the report (no longer stripped on save). |
 | Flaky UI tests | AppTest timeouts raised; invalid-URL test sets a fake key so the form can submit. |
-| Deploy story | This is a **Streamlit** app (long-running). **Vercel is not a fit** for Streamlit as-is. Use local / Streamlit Community Cloud for demos, or rebuild the UI later if you need Vercel. |
+| Deploy story | **Vercel** runs the FastAPI app in `icp-finder/app.py` (HTML + `/api/analyze`). Local rich UI is still Streamlit via `streamlit_app.py`. |
 
 ---
 
@@ -92,12 +92,29 @@ NVIDIA_MODEL=nvidia/nemotron-3.5-bolt-e4b
 
 Start:
 
+**Streamlit (local workspace):**
+
 ```bash
-streamlit run app.py
+streamlit run streamlit_app.py
 # or: ./run.sh
 ```
 
-Open http://localhost:8501. Use sidebar **Test NVIDIA Connection** before a full run.
+Open http://localhost:8501.
+
+**FastAPI (same code Vercel runs):**
+
+```bash
+uvicorn app:app --reload --port 8000
+```
+
+Open http://localhost:8000.
+
+### Deploy on Vercel
+
+- Project root directory: `icp-finder`
+- Entrypoint: `app.py` exports FastAPI `app`
+- Set env vars: `NVIDIA_API_KEY`, optional `NVIDIA_MODEL`
+- `vercel.json` sets `maxDuration` to 300s (analysis can take a while)
 
 ---
 
@@ -144,9 +161,9 @@ pytest tests/test_nvidia_integration.py -v
 
 ## Loom / demo notes
 
-For a short walkthrough: what problem → paste a public URL → show facts vs hypotheses → show 3 ICPs + score → show prospecting filters → reopen from history.
+For a short walkthrough: what problem → paste a public URL → show facts vs hypotheses → show 3 ICPs + score → show prospecting filters.
 
-Run locally (or Streamlit Community Cloud). Do not expect this Streamlit process to deploy cleanly on Vercel without a rewrite.
+Demo on the Vercel URL (FastAPI UI) or local Streamlit for history/charts.
 
 ---
 

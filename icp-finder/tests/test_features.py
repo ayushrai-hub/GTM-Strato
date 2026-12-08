@@ -162,7 +162,7 @@ def test_database_and_exports_roundtrip():
 def test_streamlit_ui_initial_state():
     from streamlit.testing.v1 import AppTest
 
-    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    app_path = Path(__file__).resolve().parents[1] / "streamlit_app.py"
     at = AppTest.from_file(str(app_path)).run(timeout=10)
     assert not at.exception
     assert at.title[0].value == "ICP Finder"

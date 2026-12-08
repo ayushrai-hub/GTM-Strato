@@ -27,5 +27,6 @@ if grep -qE '^NVIDIA_API_KEY=(nvapi-your-key-here)?[[:space:]]*$' .env \
   exit 1
 fi
 
-echo "Starting ICP Finder at http://localhost:8501"
-exec streamlit run app.py --server.headless true
+echo "Starting Streamlit UI at http://localhost:8501"
+echo "Vercel / API entrypoint is app.py (FastAPI)."
+exec streamlit run streamlit_app.py --server.headless true

@@ -50,3 +50,7 @@ tmp/
 temp/
 *.tmp
 *.bak
+
+# Vercel local link / pulled env (keep .env.example tracked)
+.vercel/
+.env.local

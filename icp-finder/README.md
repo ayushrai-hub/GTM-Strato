@@ -1,24 +1,27 @@
 # ICP Finder (app package)
 
-Runnable Streamlit app for **GTM-Strato**.
+- **Vercel / API:** `app.py` (FastAPI — exports `app`)
+- **Local Streamlit UI:** `streamlit_app.py`
+- **Shared pipeline:** `pipeline.py`
 
-Full story (what / why / flow / fixes): [../README.md](../README.md)
+Full story: [../README.md](../README.md)
 
-## Quick start
+## Quick start (Streamlit)
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Put a NEW NVIDIA_API_KEY in .env (never commit it)
-streamlit run app.py
+# Put NVIDIA_API_KEY in .env (never commit it)
+streamlit run streamlit_app.py
+# or: ./run.sh
 ```
 
-Or: `./run.sh`
+## FastAPI (Vercel entrypoint)
 
-App: http://localhost:8501
+```bash
+uvicorn app:app --reload --port 8000
+```
 
-Get a key: https://build.nvidia.com/ → model → Get API Key
-
-If an old key was ever committed to git, revoke it and use a new one.
+Vercel project root should be `icp-finder`. Set `NVIDIA_API_KEY` in Vercel env vars.
