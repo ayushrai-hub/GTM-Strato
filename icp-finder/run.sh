@@ -9,7 +9,7 @@ fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 
-pip install -q -r requirements.txt
+pip install -q -r requirements-local.txt
 
 if [[ ! -f .env ]]; then
   cp .env.example .env

@@ -79,7 +79,7 @@ Need: Python 3.11+, and an NVIDIA Build API key from [build.nvidia.com](https://
 cd icp-finder
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 cp .env.example .env
 ```
 

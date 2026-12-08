@@ -11,7 +11,7 @@ Full story: [../README.md](../README.md)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 cp .env.example .env
 # Put NVIDIA_API_KEY in .env (never commit it)
 streamlit run streamlit_app.py
